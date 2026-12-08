@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Log in' if mode == 'login' else 'Create account' }} | V4Career{% endblock %}
+{% block content %}
+<div class="v4-auth-page">
+  <section class="v4-auth-card" aria-labelledby="authHeading">
+    <a class="v4-auth-logo" href="{{ url_for('login') }}" aria-label="V4Career home">
+      <img src="{{ url_for('static', filename='images/v4career_logo.webp') }}" alt="V4Career – Go-to person">
+    </a>
+
+    <header class="v4-auth-heading">
+      <h1 id="authHeading">{{ 'Welcome back' if mode == 'login' else 'Create your account' }}</h1>
+      <p>{{ 'Sign in to your account securely' if mode == 'login' else 'Create your V4Career account to explore our services' }}</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="v4-auth-flashes" role="status">
+          {% for category, message in messages %}
+            <p class="v4-auth-flash {{ category }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" class="v4-auth-form">
+      {% if mode == 'register' %}
+        <label for="authName">Full name</label>
+        <input id="authName" type="text" name="name" placeholder="Enter your full name" required autocomplete="name">
+      {% endif %}
+
+      <label for="authIdentifier">{{ 'Username or email' if mode == 'login' else 'Email address' }}</label>
+      <input id="authIdentifier" type="{{ 'text' if mode == 'login' else 'email' }}" name="{{ 'identifier' if mode == 'login' else 'email' }}" placeholder="{{ 'Enter your username or email' if mode == 'login' else 'Enter your email address' }}" required autocomplete="{{ 'username' if mode == 'login' else 'email' }}">
+
+      <label for="authPassword">Password</label>
+      <div class="v4-auth-password">
+        <input id="authPassword" type="password" name="password" required minlength="8" placeholder="Enter your password" autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}">
+        <button type="button" class="v4-auth-password-toggle" aria-label="Show password" aria-pressed="false" data-password-toggle="authPassword">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12s3.4-6.2 9.8-6.2 9.8 6.2 9.8 6.2-3.4 6.2-9.8 6.2S2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+
+      {% if mode == 'register' %}
+        <label for="authConfirmPassword">Confirm password</label>
+        <div class="v4-auth-password">
+          <input id="authConfirmPassword" type="password" name="confirm_password" required minlength="8" placeholder="Re-enter your password" autocomplete="new-password">
+          <button type="button" class="v4-auth-password-toggle" aria-label="Show password" aria-pressed="false" data-password-toggle="authConfirmPassword">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12s3.4-6.2 9.8-6.2 9.8 6.2 9.8 6.2-3.4 6.2-9.8 6.2S2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      {% endif %}
+
+      <button class="v4-auth-submit" type="submit">{{ 'Sign in' if mode == 'login' else 'Create account' }}</button>
+    </form>
+
+    {% if mode == 'login' %}
+      <p class="v4-auth-note">Sign in using your username/email and password.</p>
+      <p class="v4-auth-switch">New to V4Career? <a href="{{ url_for('register') }}">Create an account</a></p>
+    {% else %}
+      <p class="v4-auth-note">Your email will be verified before your account is created.</p>
+      <p class="v4-auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+    {% endif %}
+    <footer class="v4-auth-footer">V4Career · Career Programs &amp; Services</footer>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-password-toggle]').forEach(function(button) {
+  button.addEventListener('click', function() {
+    const field = document.getElementById(button.dataset.passwordToggle);
+    if (!field) return;
+    const showing = field.type === 'password';
+    field.type = showing ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(showing));
+    button.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+  });
+});
+</script>
+{% endblock %}

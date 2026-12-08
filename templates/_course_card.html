@@ -1,0 +1,25 @@
+<article class="course-card" id="course-{{ course.id }}" data-course-id="{{ course.id }}">
+  <div class="course-thumb" aria-label="{{ course.title }} cover image">
+    <img src="{{ url_for('course_thumbnail', course_id=course.id) if course.thumbnail == 'database' or (course.thumbnail and course.thumbnail.startswith('uploads/')) else (course.thumbnail or 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=80') }}" alt="{{ course.title }}" loading="lazy">
+    {% if course.price == 0 %}<span class="pill free">Free</span>{% endif %}
+  </div>
+  <div class="course-card-body">
+    <div class="course-category">{{ course.category }}</div>
+    <h3 class="course-title">{{ course.title }}</h3>
+    <p class="course-subtitle">{{ course.subtitle }}</p>
+    <div class="instructor-name">Instructor</div>
+    <div class="course-price">{% if course.current_price == 0 %}<strong>Free</strong>{% else %}<strong>₹{{ '%.0f'|format(course.current_price) }}</strong>{% if course.discount_price %}<del>₹{{ '%.0f'|format(course.price) }}</del>{% endif %}{% endif %}</div>
+    <div class="course-card-actions">
+      {% if course.promo_video %}
+      <button type="button" class="btn btn-outline full course-preview-btn" data-preview-key="service-{{ course.id }}" data-preview-title="{{ course.title|e }}" data-preview-poster="{{ url_for('course_thumbnail', course_id=course.id) if course.thumbnail == 'database' or (course.thumbnail and course.thumbnail.startswith('uploads/')) else '' }}" data-preview-url="{{ course.promo_video if course.promo_video and course.promo_video.startswith(('http://', 'https://')) else '' }}">Watch Preview</button>
+      {% else %}<button type="button" class="btn btn-outline full" disabled>Preview unavailable</button>{% endif %}
+      {% if current_user and course.id not in enrolled_course_ids %}
+      <form method="post" action="{{ url_for('cart_add', course_id=course.id) }}" class="card-cart-form js-cart-add-form" data-course-title="{{ course.title|e }}"><button class="btn btn-dark full js-cart-add-button" type="submit">＋ Add to Cart</button></form>
+      {% elif current_user %}<a class="btn btn-outline full card-cart-form" href="{{ url_for('my_learning') }}">Go to My Learning</a>
+      {% else %}<a class="btn btn-dark full" href="{{ url_for('login', next=url_for('courses')) }}">Log in to Add to Cart</a>{% endif %}
+      {% if current_user and current_user.role == 'admin' %}
+      <form method="post" action="{{ url_for('delete_course', course_id=course.id) }}" class="admin-course-delete-form js-course-delete-form" data-course-title="{{ course.title|e }}"><button type="submit" class="admin-course-delete-btn">Delete course</button></form>
+      {% endif %}
+    </div>
+  </div>
+</article>

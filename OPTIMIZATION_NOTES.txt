@@ -1,0 +1,19 @@
+V4CAREER UPDATE NOTES
+
+Included changes:
+1. Course video streaming now reads Neon PostgreSQL BYTEA data in 1 MiB chunks and supports HTTP byte-range requests (206 Partial Content). This avoids loading the complete video into each Flask worker's memory.
+2. Thumbnail requests no longer load the course preview-video BYTEA column.
+3. Preview-play authorization fetches only course metadata, not the complete video blob.
+4. Preview-play activity is recorded in the same database commit as the play counter, removing an extra commit per click.
+5. Course catalogue avoids loading thumbnail/video BYTEA columns in its main listing query and uses a targeted query for the current user's enrolled course IDs.
+6. Database engine uses connection pre-ping/recycling and a bounded connection pool.
+7. Existing legacy course categories are mapped to the nine official V4Career program families. Course IDs, student accounts, enrollments, payment rows and course media are not deleted.
+8. The starter catalogue contains 9 program cards (one per V4Career program family) grouped under the nine official program categories. These are suggested catalogue entries, not a verified list of V4Career's exact course names or prices. Existing Neon courses are preserved; the starter seeds are used only when the course table is empty.
+
+Important:
+- Keep your existing .env file and DATABASE_URL outside this ZIP. Do not overwrite it with sample credentials.
+- The first startup may still take longer if the app has legacy local media that needs its one-time migration into Neon.
+- Run locally with `python app.py`. For production use Gunicorn as configured by your hosting provider.
+- Verify that your Neon plan/storage capacity is sufficient for uploaded video files. BYTEA keeps media in Neon, but large video storage and egress may incur database usage.
+
+Catalogue correction: the starter catalogue now contains exactly nine program cards, one for each V4Career program family. It no longer seeds 36 individual course cards.

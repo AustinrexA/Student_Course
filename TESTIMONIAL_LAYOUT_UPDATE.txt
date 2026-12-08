@@ -1,0 +1,12 @@
+Testimonial layout update
+
+- Latest five published text testimonials appear first in a horizontal, scrollable row.
+- Left/right arrow controls scroll the text testimonial row.
+- Video testimonials appear in a separate responsive card grid below the text testimonials.
+- Video cards use a 16:9 player with optional uploaded cover image as the poster.
+- Existing course cards remain below both testimonial sections.
+- Admin delete actions are retained on each testimonial card.
+- No database schema or existing testimonial records were changed.
+
+Deployment:
+Replace the project with this archive and redeploy. Keep your current .env file separately; it is not included in this archive.

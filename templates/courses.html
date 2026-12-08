@@ -1,0 +1,635 @@
+{% extends "base.html" %}
+{% block title %}Explore Courses | V4Career
+<script>
+(() => {
+  // Remove archived courses in place instead of reloading the full catalogue.
+  document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('.js-course-delete-form');
+    if (!form) return;
+
+    event.preventDefault();
+    const card = form.closest('.course-card');
+    const button = form.querySelector('button[type="submit"]');
+    if (!card || !button || form.dataset.submitting === 'true') return;
+
+    const title = form.dataset.courseTitle || 'this course';
+    if (!window.confirm(`Remove "${title}" from the student catalogue? Existing enrolment and payment history will be preserved.`)) {
+      return;
+    }
+
+    form.dataset.submitting = 'true';
+    button.disabled = true;
+    button.dataset.originalText = button.textContent;
+    button.textContent = 'Removing…';
+
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Accept': 'application/json'
+        }
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || !result.ok) {
+        throw new Error((result && result.message) || `Could not remove the course (HTTP ${response.status}).`);
+      }
+
+      card.style.transition = 'opacity .22s ease, transform .22s ease, max-height .25s ease, margin .25s ease';
+      card.style.opacity = '0';
+      card.style.transform = 'scale(.97)';
+      window.setTimeout(() => {
+        card.remove();
+        const count = document.querySelector('.catalog-count b');
+        if (count) {
+          const remaining = document.querySelectorAll('.catalog-grid .course-card').length;
+          count.textContent = remaining;
+        }
+        const grid = document.querySelector('.catalog-grid');
+        if (grid && !grid.querySelector('.course-card')) {
+          grid.innerHTML = '<div class="empty-state"><span>⌕</span><h2>No courses found</h2><p>There are no published courses to display.</p></div>';
+        }
+      }, 230);
+
+      let notice = document.getElementById('course-delete-notice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'course-delete-notice';
+        notice.setAttribute('role', 'status');
+        notice.style.cssText = 'position:fixed;right:24px;top:110px;z-index:9999;max-width:420px;padding:13px 18px;border-radius:12px;background:#eaf7f0;color:#205b45;border:1px solid #cce8d9;box-shadow:0 8px 24px rgba(20,50,40,.12);font-weight:600;';
+        document.body.appendChild(notice);
+      }
+      notice.textContent = result.message;
+      window.setTimeout(() => notice && notice.remove(), 4200);
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = button.dataset.originalText || 'Delete course';
+      form.dataset.submitting = 'false';
+      window.alert(error.message || 'Unable to remove this course. Please try again.');
+    }
+  });
+})();
+</script>
+\n{% endblock %}
+{% block content %}
+
+{% if current_user and current_user.role == 'admin' %}
+<div class="admin-quick-actions admin-quick-actions-modern">
+  <article class="quick-course-launch admin-action-card action-program">
+    <span class="admin-action-icon">✦</span>
+    <div><strong>Career Programs</strong><small>Create and publish a program for students.</small></div>
+    <button type="button" class="btn btn-primary quick-course-open" id="openQuickCourse">+ Add program</button>
+  </article>
+  <article class="quick-course-launch quick-testimonial-launch admin-action-card action-testimonial">
+    <span class="admin-action-icon">❝</span>
+    <div><strong>Testimonials</strong><small>Share student videos and written feedback.</small></div>
+    <button type="button" class="btn btn-primary quick-course-open" id="openTestimonial">+ Add testimonial</button>
+    
+  </article>
+  <a class="quick-course-launch admin-action-card action-students admin-action-link" href="{{ url_for('user_activity') }}">
+    <span class="admin-action-icon">♙</span>
+    <div><strong>Student Management</strong><small>Track student activity, manage accounts and service access.</small></div>
+    <span class="btn btn-primary quick-course-open admin-students-open">Manage students <span aria-hidden="true">↗</span></span>
+  </a>
+</div>
+
+<div class="quick-course-modal" id="posterModal" aria-hidden="true">
+  <div class="quick-course-backdrop" data-close-poster></div>
+  <section class="quick-course-dialog" role="dialog" aria-modal="true" aria-labelledby="posterTitle">
+    <button type="button" class="quick-course-close" aria-label="Close" data-close-poster>&times;</button>
+    <h2 id="posterTitle">Upload student feedback poster</h2>
+    <p class="quick-course-help">Add a poster image highlighting feedback about V4Career services.</p>
+    <form method="post" action="{{ url_for('create_feedback_poster') }}" enctype="multipart/form-data" class="quick-course-form">
+      <label>Poster name<input name="name" maxlength="180" placeholder="Student feedback" required></label>
+      <label>Poster image<input type="file" name="poster_image" accept=".jpg,.jpeg,.png,.webp" required></label>
+      <div class="quick-course-actions"><button class="btn btn-dark" type="submit">Upload poster</button></div>
+    </form>
+  </section>
+</div>
+
+<div class="quick-course-modal" id="testimonialModal" aria-hidden="true">
+  <div class="quick-course-backdrop" data-close-testimonial></div>
+  <section class="quick-course-dialog testimonial-dialog" role="dialog" aria-modal="true" aria-labelledby="testimonialTitle">
+    <button type="button" class="quick-course-close" aria-label="Close" data-close-testimonial>&times;</button>
+    <h2 id="testimonialTitle">Add testimonial</h2>
+    <p class="quick-course-help">Add a video testimonial or a written student message. You can also add a cover image.</p>
+    <form method="post" action="{{ url_for('create_testimonial') }}" enctype="multipart/form-data" class="quick-course-form" id="testimonialForm">
+      <label>Student / person's name<input name="person_name" required maxlength="160"></label>
+      <label>Role or qualification <span class="field-optional">Optional</span><input name="designation" maxlength="160" placeholder="e.g. Full Stack Developer"></label>
+      <label>Cover image <span class="field-optional">Optional</span>
+        <input type="file" name="cover_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+        <small class="quick-course-video-help">JPG, PNG or WEBP.</small>
+      </label>
+      <label>Testimonial message <span class="field-optional">For a written testimonial</span>
+        <textarea name="message" rows="4" placeholder="Write the student's feedback..."></textarea>
+      </label>
+      <label>Video testimonial <span class="field-optional">Optional — upload a video instead of a written message</span>
+        <input type="file" name="video_file" accept=".mp4,.webm,.mov,.m4v,video/mp4,video/webm,video/quicktime">
+        <small class="quick-course-video-help">MP4, WEBM or MOV video.</small>
+      </label>
+      <div class="quick-course-actions"><button class="btn btn-dark" type="submit">Save testimonial</button></div>
+    </form>
+  </section>
+</div>
+<div class="quick-course-modal" id="quickCourseModal" aria-hidden="true">
+  <div class="quick-course-backdrop" data-close-quick></div>
+  <section class="quick-course-dialog" role="dialog" aria-modal="true" aria-labelledby="quickCourseTitle">
+    <button type="button" class="quick-course-close" aria-label="Close" data-close-quick>&times;</button>
+    <h2 id="quickCourseTitle">Create a course</h2>
+    <p class="quick-course-help">Enter the details that students will see on the course card.</p>
+    <form method="post" action="{{ url_for('quick_create_course') }}" enctype="multipart/form-data" class="quick-course-form">
+      <label>Service title<input name="title" required maxlength="220" placeholder="e.g. Complete Web Development Bootcamp"></label>
+      <label>Short description<input name="subtitle" required maxlength="300" placeholder="Briefly describe this service"></label>
+      <div class="quick-course-fields">
+        <label>Category<select name="category" required><option value="">Choose category</option>{% for cat in course_categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}</select></label>
+        <label>Level<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+        <label>1 Month price (₹)<input type="number" name="duration_price_1" min="0" step="0.01" placeholder="Required"></label>
+        <label>2 Months price (₹)<input type="number" name="duration_price_2" min="0" step="0.01" placeholder="Enter price"></label>
+        <label>3 Months price (₹)<input type="number" name="duration_price_3" min="0" step="0.01" placeholder="Enter price"></label>
+        <label>6 Months price (₹)<input type="number" name="duration_price_6" min="0" step="0.01" placeholder="Enter price"></label>
+      </div>
+      <label>Service cover image<input type="file" name="thumbnail" accept=".jpg,.jpeg,.png,.webp"></label>
+      <label>Service preview video
+        <input type="file" name="promo_video" accept=".mp4,.webm,.mov,.m4v,video/mp4,video/webm,video/quicktime">
+        <small class="quick-course-video-help">Upload one short MP4, WEBM or MOV video to preview this service.</small>
+      </label>
+      <div class="quick-course-actions"><button class="btn btn-dark" type="submit">Create &amp; publish service</button></div>
+    </form>
+  </section>
+</div>
+{% endif %}
+
+{% set text_testimonials = testimonials | selectattr('testimonial_type', 'equalto', 'text') | list %}
+{% set video_testimonials = testimonials | selectattr('testimonial_type', 'equalto', 'video') | list %}
+
+{% if text_testimonials %}
+<section class="testimonials-section text-testimonials-section" aria-labelledby="textTestimonialsHeading">
+  <div class="testimonials-section-heading">
+    <div class="testimonials-heading-centered"><h2 id="textTestimonialsHeading">What our students say</h2></div>
+  </div>
+  <div class="text-testimonial-carousel">
+    <button type="button" class="testimonial-slide-btn testimonial-slide-prev" data-testimonial-scroll="-1" aria-label="Scroll testimonials left">‹</button>
+    <div class="text-testimonial-track" id="textTestimonialTrack" tabindex="0" aria-label="Latest five written testimonials">
+    {% for testimonial in text_testimonials[:5] %}
+    <article class="text-testimonial-card">
+      {% if testimonial.cover_image_path %}
+      <img class="text-testimonial-cover" src="{{ url_for('static', filename=testimonial.cover_image_path) }}" alt="" loading="lazy">
+      {% endif %}
+      <div class="text-testimonial-quote" aria-hidden="true">“</div>
+      <div class="text-testimonial-stars" aria-label="Five stars">★★★★★</div>
+      <blockquote>{{ testimonial.message }}</blockquote>
+      <div class="testimonial-person">
+        <div class="testimonial-avatar">{{ testimonial.person_name[:1]|upper }}</div>
+        <div><strong>{{ testimonial.person_name }}</strong>{% if testimonial.designation %}<small>{{ testimonial.designation }}</small>{% endif %}</div>
+        {% if current_user and current_user.role == 'admin' %}
+        <form method="post" action="{{ url_for('delete_testimonial', testimonial_id=testimonial.id) }}" onsubmit="return confirm('Delete this testimonial?')">
+          <button class="testimonial-delete" type="submit" aria-label="Delete testimonial">Delete</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+    </div>
+    <button type="button" class="testimonial-slide-btn testimonial-slide-next" data-testimonial-scroll="1" aria-label="Scroll testimonials right">›</button>
+  </div>
+</section>
+{% endif %}
+
+{% if video_testimonials %}
+<section class="testimonials-section video-testimonials-section" aria-labelledby="videoTestimonialsHeading">
+  <div class="video-testimonial-grid">
+    {% for testimonial in video_testimonials %}
+    <article class="video-testimonial-card">
+      <div class="video-testimonial-media">
+        <video class="testimonial-video" controls preload="none"{% if testimonial.cover_image_path %} poster="{{ url_for('static', filename=testimonial.cover_image_path) }}"{% endif %}>
+          <source src="{{ url_for('static', filename=testimonial.video_path) }}">
+          Your browser does not support video playback.
+        </video>
+      </div>
+      <div class="video-testimonial-info">
+        <div class="testimonial-person">
+          <div class="testimonial-avatar">{{ testimonial.person_name[:1]|upper }}</div>
+          <div><strong>{{ testimonial.person_name }}</strong>{% if testimonial.designation %}<small>{{ testimonial.designation }}</small>{% endif %}</div>
+          {% if current_user and current_user.role == 'admin' %}
+          <form method="post" action="{{ url_for('delete_testimonial', testimonial_id=testimonial.id) }}" onsubmit="return confirm('Delete this testimonial?')">
+            <button class="testimonial-delete" type="submit" aria-label="Delete testimonial">Delete</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if feedback_posters %}
+<section class="testimonials-section feedback-poster-section" aria-label="Student feedback posters">
+  <div class="video-testimonial-grid feedback-poster-grid">
+    {% for poster in feedback_posters %}
+    <article class="video-testimonial-card feedback-poster-card">
+      <button type="button" class="feedback-poster-open" data-poster-src="{{ url_for('static', filename=poster.image_path) }}" data-poster-name="{{ poster.title|e }}" aria-label="View {{ poster.title|e }}">
+        <img src="{{ url_for('static', filename=poster.image_path) }}" alt="{{ poster.title }}" loading="lazy">
+      </button>
+      <div class="video-testimonial-info">
+        <div class="testimonial-person">
+          <div class="testimonial-avatar">{{ poster.title[:1]|upper }}</div>
+          <div><strong>{{ poster.title }}</strong><small>Student feedback</small></div>
+          {% if current_user and current_user.role == 'admin' %}
+          <form method="post" action="{{ url_for('delete_feedback_poster', poster_id=poster.id) }}" onsubmit="return confirm('Delete this feedback poster?')">
+            <button class="testimonial-delete" type="submit" aria-label="Delete feedback poster">Delete</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="feedback-poster-viewer" id="feedbackPosterViewer" aria-hidden="true">
+  <button type="button" class="feedback-poster-viewer-backdrop" data-close-feedback-poster aria-label="Close poster"></button>
+  <section class="feedback-poster-viewer-dialog" role="dialog" aria-modal="true" aria-label="Student feedback poster">
+    <button type="button" class="feedback-poster-viewer-close" data-close-feedback-poster aria-label="Close">&times;</button>
+    <img id="feedbackPosterViewerImage" src="" alt="Student feedback poster">
+    <p id="feedbackPosterViewerName"></p>
+  </section>
+</div>
+{% endif %}
+
+<section class="catalog-section-heading" aria-labelledby="catalogCoursesHeading">
+  <span>EXPLORE OUR PROGRAMS</span>
+  <h2 id="catalogCoursesHeading">Courses</h2>
+  <p>Choose a program and take the next step in your career.</p>
+</section>
+<div class="catalog-count">Showing <b>{{ courses|length }}</b> courses</div>
+{% if courses %}<div class="course-grid catalog-grid">{% for course in courses %}{% include "_course_card.html" %}{% endfor %}</div>{% else %}<div class="empty-state"><span>⌕</span><h2>No courses found</h2><p>Try another keyword or adjust your filters.</p><a class="btn btn-dark" href="{{ url_for('courses') }}">Clear filters</a></div>{% endif %}
+<script>
+/* Move admin dialogs directly under body so fixed positioning is relative to the
+   browser viewport, not a transformed/stacked page content wrapper. */
+document.querySelectorAll('#posterModal, #testimonialModal, #quickCourseModal').forEach(function (dialog) {
+  if (dialog && dialog.parentElement !== document.body) document.body.appendChild(dialog);
+});
+</script>
+
+<div class="course-preview-modal" id="coursePreviewModal" aria-hidden="true">
+  <div class="course-preview-backdrop" data-close-course-preview></div>
+  <section class="course-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="coursePreviewTitle">
+    <button type="button" class="course-preview-close" data-close-course-preview aria-label="Close preview">&times;</button>
+    <h2 id="coursePreviewTitle">Course preview</h2>
+    <div class="course-preview-player-wrap">
+      <video id="coursePreviewPlayer" playsinline preload="none">Your browser does not support video playback.</video>
+      <button type="button" id="coursePreviewStart" class="course-preview-start">▶ Play preview</button>
+    </div>
+    <p class="video-limit-note" id="coursePreviewNote">Maximum 3 plays for this preview.</p>
+    <p class="course-preview-error" id="coursePreviewError" role="status" aria-live="polite"></p>
+  </section>
+</div>
+<script>
+/* Keep the preview dialog at document level so the sticky header cannot cover it
+   and page containers cannot clip its fixed-position overlay. */
+(() => {
+  const previewModal = document.getElementById('coursePreviewModal');
+  if (previewModal && previewModal.parentElement !== document.body) {
+    document.body.appendChild(previewModal);
+  }
+})();
+</script>
+<script>
+(() => {
+  const viewer = document.getElementById('feedbackPosterViewer');
+  const viewerImage = document.getElementById('feedbackPosterViewerImage');
+  const viewerName = document.getElementById('feedbackPosterViewerName');
+  if (!viewer || !viewerImage) return;
+  const close = () => {
+    viewer.classList.remove('is-open');
+    viewer.setAttribute('aria-hidden', 'true');
+    viewerImage.removeAttribute('src');
+  };
+  document.querySelectorAll('.feedback-poster-open').forEach(card => {
+    card.addEventListener('click', () => {
+      viewerImage.src = card.dataset.posterSrc || '';
+      viewerName.textContent = card.dataset.posterName || 'Student feedback';
+      viewer.classList.add('is-open');
+      viewer.setAttribute('aria-hidden', 'false');
+    });
+  });
+  viewer.querySelectorAll('[data-close-feedback-poster]').forEach(el => el.addEventListener('click', close));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && viewer.classList.contains('is-open')) close();
+  });
+})();
+(() => {
+  const posterModal = document.getElementById('posterModal');
+  const posterOpen = document.getElementById('openPoster');
+  if (posterModal && posterOpen) {
+    posterOpen.addEventListener('click', () => {
+      const dialog = posterModal.querySelector('.quick-course-dialog');
+      if (dialog) dialog.scrollTop = 0;
+      posterModal.classList.add('is-open');
+      posterModal.setAttribute('aria-hidden','false');
+      document.body.classList.add('modal-lock');
+    });
+    posterModal.querySelectorAll('[data-close-poster]').forEach(el => el.addEventListener('click', () => {
+      posterModal.classList.remove('is-open');
+      posterModal.setAttribute('aria-hidden','true');
+      document.body.classList.remove('modal-lock');
+    }));
+  }
+})();
+(() => {
+  const modal = document.getElementById('coursePreviewModal');
+  const player = document.getElementById('coursePreviewPlayer');
+  const title = document.getElementById('coursePreviewTitle');
+  const error = document.getElementById('coursePreviewError');
+  const note = document.getElementById('coursePreviewNote');
+  const startButton = document.getElementById('coursePreviewStart');
+  if (!modal || !player || !startButton) return;
+
+  let key = '', externalUrl = '', requesting = false, loaded = false;
+
+  const resetPlayer = () => {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    player.controls = false;
+    player.poster = '';
+    loaded = false;
+    startButton.hidden = false;
+    startButton.disabled = false;
+    startButton.textContent = '▶ Play preview';
+  };
+
+  const close = () => {
+    resetPlayer();
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-lock');
+    error.textContent = '';
+    requesting = false;
+  };
+
+  document.querySelectorAll('.course-preview-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      key = button.dataset.previewKey || '';
+      externalUrl = button.dataset.previewUrl || '';
+      title.textContent = button.dataset.previewTitle || 'Course preview';
+      resetPlayer();
+      player.poster = button.dataset.previewPoster || '';
+      note.textContent = 'Maximum 3 plays for this preview.';
+      error.textContent = '';
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-lock');
+
+      // External preview URLs can be loaded directly; Neon-backed videos
+      // are authorized by the Play button so the request is explicit.
+      if (externalUrl) {
+        player.src = externalUrl;
+        player.controls = true;
+        player.load();
+        loaded = true;
+        startButton.hidden = true;
+      }
+    });
+  });
+
+  startButton.addEventListener('click', async () => {
+    if (requesting || loaded) return;
+    requesting = true;
+    startButton.disabled = true;
+    startButton.textContent = 'Loading preview…';
+    error.textContent = '';
+
+    try {
+      let streamUrl = externalUrl;
+      let remainingText = '';
+
+      if (!streamUrl) {
+        const response = await fetch(`/video/play/${encodeURIComponent(key)}`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          }
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+        const result = contentType.includes('application/json')
+          ? await response.json()
+          : null;
+
+        if (!response.ok || !result || !result.ok || !result.stream_url) {
+          throw new Error((result && result.message) ||
+            `The preview could not be loaded (HTTP ${response.status}).`);
+        }
+
+        streamUrl = result.stream_url;
+        remainingText = result.limit_exempt
+          ? 'Administrator preview — no play limit.'
+          : `Preview plays remaining: ${result.remaining}`;
+      }
+
+      player.src = streamUrl;
+      player.controls = true;
+      player.load();
+      loaded = true;
+      startButton.hidden = true;
+      if (remainingText) note.textContent = remainingText;
+
+      try {
+        await player.play();
+      } catch (playError) {
+        // Some browsers block scripted autoplay. The native controls are now
+        // enabled, so the student can press Play on the actual video player.
+        error.textContent = 'Preview loaded. Press Play on the video controls.';
+      }
+    } catch (e) {
+      error.textContent = e.message || 'Unable to load this preview. Please try again.';
+      startButton.disabled = false;
+      startButton.textContent = '↻ Try again';
+    } finally {
+      requesting = false;
+    }
+  });
+
+  modal.querySelectorAll('[data-close-course-preview]').forEach(el =>
+    el.addEventListener('click', close)
+  );
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && modal.classList.contains('is-open')) close();
+  });
+  player.addEventListener('error', () => {
+    if (loaded) error.textContent = 'The video could not be decoded or streamed. Check the uploaded video format.';
+  });
+})();
+</script>
+<script>
+(() => {
+ const modal = document.getElementById('quickCourseModal');
+ const open = document.getElementById('openQuickCourse');
+ if (!modal || !open) return;
+ const close = () => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden','true'); document.body.classList.remove('modal-lock'); };
+ open.addEventListener('click', () => {
+   const dialog = modal.querySelector('.quick-course-dialog');
+   if (dialog) dialog.scrollTop = 0;
+   modal.classList.add('is-open');
+   modal.setAttribute('aria-hidden','false');
+   document.body.classList.add('modal-lock');
+ });
+ modal.querySelectorAll('[data-close-quick]').forEach(el => el.addEventListener('click', close));
+ document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+})();
+</script>
+<script>
+(() => {
+ const modal = document.getElementById('testimonialModal');
+ const open = document.getElementById('openTestimonial');
+ if (!modal || !open) return;
+ const close = () => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden','true'); document.body.classList.remove('modal-lock'); };
+ open.addEventListener('click', () => {
+   const dialog = modal.querySelector('.quick-course-dialog');
+   if (dialog) dialog.scrollTop = 0;
+   modal.classList.add('is-open');
+   modal.setAttribute('aria-hidden','false');
+   document.body.classList.add('modal-lock');
+ });
+ modal.querySelectorAll('[data-close-testimonial]').forEach(el => el.addEventListener('click', close));
+ document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+})();
+</script>
+
+<script>
+(() => {
+  const track = document.getElementById('textTestimonialTrack');
+  if (!track) return;
+
+  const step = () => {
+    const card = track.querySelector('.text-testimonial-card');
+    if (!card) return track.clientWidth;
+    const styles = window.getComputedStyle(track);
+    const gap = parseFloat(styles.columnGap || styles.gap) || 16;
+    return card.getBoundingClientRect().width + gap;
+  };
+
+  let timer = null;
+  let paused = false;
+
+  const moveNext = () => {
+    if (paused || track.scrollWidth <= track.clientWidth + 4) return;
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    if (track.scrollLeft >= maxScroll - 8) {
+      track.scrollTo({ left: 0, behavior: 'smooth' });
+    } else {
+      track.scrollBy({ left: step(), behavior: 'smooth' });
+    }
+  };
+
+  const startAutoScroll = () => {
+    if (timer) window.clearInterval(timer);
+    timer = window.setInterval(moveNext, 10000);
+  };
+
+  const pauseAutoScroll = () => { paused = true; };
+  const resumeAutoScroll = () => { paused = false; };
+
+  track.addEventListener('mouseenter', pauseAutoScroll);
+  track.addEventListener('mouseleave', resumeAutoScroll);
+  track.addEventListener('focusin', pauseAutoScroll);
+  track.addEventListener('focusout', resumeAutoScroll);
+  track.addEventListener('touchstart', pauseAutoScroll, { passive: true });
+  track.addEventListener('touchend', resumeAutoScroll, { passive: true });
+
+  document.querySelectorAll('[data-testimonial-scroll]').forEach(button => {
+    button.addEventListener('click', () => {
+      const direction = Number(button.dataset.testimonialScroll || 1);
+      track.scrollBy({ left: direction * step(), behavior: 'smooth' });
+      startAutoScroll();
+    });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    paused = document.hidden;
+  });
+
+  startAutoScroll();
+})();
+</script>
+
+
+<script>
+(() => {
+  // Remove archived courses in place instead of reloading the full catalogue.
+  document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('.js-course-delete-form');
+    if (!form) return;
+
+    event.preventDefault();
+    const card = form.closest('.course-card');
+    const button = form.querySelector('button[type="submit"]');
+    if (!card || !button || form.dataset.submitting === 'true') return;
+
+    const title = form.dataset.courseTitle || 'this course';
+    if (!window.confirm(`Remove "${title}" from the student catalogue? Existing enrolment and payment history will be preserved.`)) {
+      return;
+    }
+
+    form.dataset.submitting = 'true';
+    button.disabled = true;
+    button.dataset.originalText = button.textContent;
+    button.textContent = 'Removing…';
+
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Accept': 'application/json'
+        }
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || !result.ok) {
+        throw new Error((result && result.message) || `Could not remove the course (HTTP ${response.status}).`);
+      }
+
+      card.style.transition = 'opacity .22s ease, transform .22s ease, max-height .25s ease, margin .25s ease';
+      card.style.opacity = '0';
+      card.style.transform = 'scale(.97)';
+      window.setTimeout(() => {
+        card.remove();
+        const count = document.querySelector('.catalog-count b');
+        if (count) {
+          const remaining = document.querySelectorAll('.catalog-grid .course-card').length;
+          count.textContent = remaining;
+        }
+        const grid = document.querySelector('.catalog-grid');
+        if (grid && !grid.querySelector('.course-card')) {
+          grid.innerHTML = '<div class="empty-state"><span>⌕</span><h2>No courses found</h2><p>There are no published courses to display.</p></div>';
+        }
+      }, 230);
+
+      let notice = document.getElementById('course-delete-notice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'course-delete-notice';
+        notice.setAttribute('role', 'status');
+        notice.style.cssText = 'position:fixed;right:24px;top:110px;z-index:9999;max-width:420px;padding:13px 18px;border-radius:12px;background:#eaf7f0;color:#205b45;border:1px solid #cce8d9;box-shadow:0 8px 24px rgba(20,50,40,.12);font-weight:600;';
+        document.body.appendChild(notice);
+      }
+      notice.textContent = result.message;
+      window.setTimeout(() => notice && notice.remove(), 4200);
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = button.dataset.originalText || 'Delete course';
+      form.dataset.submitting = 'false';
+      window.alert(error.message || 'Unable to remove this course. Please try again.');
+    }
+  });
+})();
+</script>
+\n{% endblock %}

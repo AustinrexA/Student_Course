@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Student Activity | V4Career{% endblock %}
+{% block content %}
+<section class="activity-admin-page">
+<section class="student-management-section">
+    <div class="activity-section-heading">
+      <span class="section-kicker">ACCOUNT CONTROL</span>
+      <h2>Manage Students</h2>
+      <p>Manage student accounts, uploaded CVs and access to V4Career services.</p>
+    </div>
+    <section class="student-management-panel">
+      <div class="student-management-heading">
+        <div><h3>Student accounts</h3><p>Choose which published services each student can see, or remove a student account.</p></div>
+        <span class="student-count">{{ students|length }} students</span>
+      </div>
+      <div class="student-management-list">
+        {% for student in students %}
+        <div class="student-management-row">
+          <div class="student-management-identity">
+            <strong>{{ student.name }}</strong><small>{{ student.email }}</small>
+          </div>
+          <span class="student-access-status">{{ 'Custom services' if student.course_access_mode == 'selected' else 'All services' }}</span>
+          {% if student.has_cv %}
+          <a class="student-cv-download-btn" href="{{ url_for('download_student_profile_cv', student_id=student.id) }}">Download CV</a>
+          {% else %}
+          <span class="student-cv-unavailable" title="No CV uploaded">CV not uploaded</span>
+          {% endif %}
+          <a class="student-manage-link" href="{{ url_for('user_activity', manage=student.id) }}">Manage access</a>
+          <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}" onsubmit="return confirm('Permanently delete {{ student.name|e }} and all associated account data, including profile/CV, activity, enrolments and payment records? Historical enquiry records will remain. This cannot be undone.');">
+            <input type="hidden" name="confirm_delete" value="yes">
+            <button class="student-delete-btn" type="submit">Delete</button>
+          </form>
+        </div>
+        {% else %}
+        <p class="activity-empty">No student accounts found.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if selected_student %}
+    <section class="student-access-panel">
+      <div class="student-management-heading">
+        <div><h3>Service visibility for {{ selected_student.name }}</h3><p>Choose whether this student sees every published service or only the services selected below.</p></div>
+        <a class="activity-clear" href="{{ url_for('user_activity') }}">Close</a>
+      </div>
+      <form method="post" action="{{ url_for('update_student_course_access', student_id=selected_student.id) }}">
+        <div class="student-access-mode">
+          <label><input type="radio" name="access_mode" value="all" {% if selected_student.course_access_mode != 'selected' %}checked{% endif %}> Show all published services</label>
+          <label><input type="radio" name="access_mode" value="selected" {% if selected_student.course_access_mode == 'selected' %}checked{% endif %}> Show only selected services</label>
+        </div>
+        <div class="student-course-checkboxes">
+          {% for course in published_courses %}
+          <label class="student-course-option">
+            <input type="checkbox" name="course_ids" value="{{ course.id }}" {% if course.id in selected_course_ids %}checked{% endif %}>
+            <span><strong>{{ course.title }}</strong><small>{{ course.category }} · {{ course.level }}</small></span>
+          </label>
+          {% else %}
+          <p class="activity-empty">No published services available.</p>
+          {% endfor %}
+        </div>
+        <div class="student-access-actions"><button class="btn btn-primary" type="submit">Save visibility</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </section>
+
+  <section class="student-audit-section">
+    <div class="activity-section-heading">
+      <span class="section-kicker">ENGAGEMENT OVERVIEW</span>
+      <h2>Student Audit</h2>
+      <p>Review student logins, services viewed, preview videos watched, cart activity and verified payments.</p>
+    </div>
+<div class="activity-table-wrap">
+<table class="activity-table">
+        <thead><tr><th>Student</th><th>Activity</th><th>Video watched</th><th>Details</th><th>Date &amp; time (IST)</th></tr></thead>
+        <tbody>
+        {% for event in events %}
+          <tr>
+            <td><strong>{{ event.user.name }}</strong><small>{{ event.user.email }}</small></td>
+            <td><span class="activity-type">{{ event.event_type.replace('_',' ')|title }}</span></td>
+            <td>
+              {% if event.event_type == 'video_play' %}
+                <strong class="watched-video-name">{{ event.description.replace('Played ', '').split(' (')[0] }}</strong>
+                <small>{{ event.description.split('(')[-1].replace(')', '') }} plays</small>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ event.description if event.event_type != 'video_play' else 'Preview video played' }}</td>
+            <td>{{ (event.created_at + timedelta(hours=5, minutes=30)).strftime('%d %b %Y, %I:%M %p') }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="activity-empty">No activity found for these filters.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="activity-pagination" aria-label="Activity pages">
+      {% if page > 1 %}
+        <a class="activity-clear" href="{{ url_for('user_activity', page=page-1, manage=request.args.get('manage')) }}">← Previous</a>
+      {% endif %}
+      <span>Page {{ page }} of {{ total_pages }} · {{ filtered_total }} activities</span>
+      {% if page < total_pages %}
+        <a class="activity-clear" href="{{ url_for('user_activity', page=page+1, manage=request.args.get('manage')) }}">Next →</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Verify your email | V4Career{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <section class="auth-aside">
+    <h1>One quick step<br><em>to get started.</em></h1>
+    <p>Verify your email address to create your V4Career account and continue to your student profile.</p>
+    <div class="auth-benefits">
+      <div><span class="auth-benefit-icon">01</span><span><strong>Check your inbox</strong><small>We sent a six-digit verification code</small></span></div>
+      <div><span class="auth-benefit-icon">02</span><span><strong>Verify your email</strong><small>Enter the code within 10 minutes</small></span></div>
+      <div><span class="auth-benefit-icon">03</span><span><strong>Complete your profile</strong><small>Then explore V4Career services</small></span></div>
+    </div>
+    <span class="auth-aside-orbit auth-orbit-one" aria-hidden="true"></span>
+    <span class="auth-aside-orbit auth-orbit-two" aria-hidden="true"></span>
+  </section>
+  <section class="auth-card">
+    <span class="eyebrow">EMAIL VERIFICATION</span>
+    <h2>Enter your verification code</h2>
+    <p class="muted">We sent a 6-digit code to <strong>{{ email }}</strong>. The code expires in 10 minutes.</p>
+    {% if error %}<div class="auth-feedback auth-feedback-error" role="alert">{{ error }}</div>{% endif %}
+    {% if notice %}<div class="auth-feedback" role="status">{{ notice }}</div>{% endif %}
+    <form method="post" action="{{ url_for('verify_registration_otp') }}" class="stack-form">
+      <label>Email verification code
+        <input type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" minlength="6" placeholder="Enter 6-digit code" required autofocus>
+      </label>
+      <button class="btn btn-dark full" type="submit">Verify email →</button>
+    </form>
+    <form method="post" action="{{ url_for('resend_registration_otp') }}" class="otp-resend-form">
+      <button class="btn btn-light full" type="submit">Resend verification code</button>
+    </form>
+    <p class="auth-switch">Wrong email or details? <a href="{{ url_for('register') }}">Start registration again</a></p>
+  </section>
+</div>
+<style>
+.auth-feedback{margin:12px 0;padding:11px 13px;border-radius:9px;background:#edf7f0;color:#245c45;font-size:13px;line-height:1.5}
+.auth-feedback p{margin:0}.auth-feedback-error{background:#fff1ef;color:#a33e32}
+.otp-resend-form{margin-top:10px}
+.otp-resend-form .btn{background:#f4f6f4;color:#254f40;border:1px solid #e5eae6}
+</style>
+{% endblock %}
